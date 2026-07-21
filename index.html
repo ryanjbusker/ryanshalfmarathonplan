@@ -113,6 +113,7 @@
   .week-title{font-size:24px;margin:0 0 4px;}
   .week-total{color:var(--chalk-dim);font-size:13px;margin:0 0 6px;}
   .week-blurb{color:var(--chalk-dim);font-size:13.5px;line-height:1.5;margin:0 0 18px;}
+  .week-lift-stat{color:var(--stopwatch);font-size:12.5px;font-weight:500;margin:-10px 0 16px;}
 
   .week-progress-bar{height:6px;border-radius:6px;background:rgba(241,236,227,0.08);overflow:hidden;margin-bottom:18px;}
   .week-progress-fill{height:100%;background:var(--cinder);transition:width 0.3s ease;}
@@ -122,14 +123,21 @@
     background:var(--track-2);margin-bottom:9px;border:1px solid rgba(241,236,227,0.06);
   }
   .day-card.checked{border-color:rgba(107,143,113,0.4);background:rgba(107,143,113,0.07);}
+  .day-checks{flex:none;display:flex;flex-direction:column;gap:6px;margin-top:2px;}
   .day-check{
     flex:none;width:26px;height:26px;border-radius:50%;border:2px solid rgba(241,236,227,0.25);
-    cursor:pointer;display:flex;align-items:center;justify-content:center;margin-top:2px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
     transition:all 0.15s ease;background:transparent;
   }
   .day-check.checked{background:var(--turf);border-color:var(--turf);}
   .day-check svg{width:14px;height:14px;opacity:0;transition:opacity 0.15s;}
   .day-check.checked svg{opacity:1;}
+  .day-lift{
+    width:26px;height:26px;border-radius:50%;border:2px solid rgba(241,236,227,0.25);
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:all 0.15s ease;background:transparent;font-size:12px;padding:0;opacity:0.45;
+  }
+  .day-lift.lifted{background:rgba(227,169,76,0.18);border-color:var(--stopwatch);opacity:1;}
   .day-body{flex:1;min-width:0;}
   .day-top{display:flex;align-items:center;gap:8px;margin-bottom:2px;}
   .day-name{font-family:'Oswald';font-size:12px;letter-spacing:0.05em;text-transform:uppercase;color:var(--chalk-dim);}
@@ -492,6 +500,23 @@ async function toggleDay(weekNum, dayKey){
   renderWeekStrip();
 }
 
+async function toggleLift(weekNum, dayKey){
+  const wd = state.weeks[weekNum];
+  if(!wd.days[dayKey]) wd.days[dayKey] = {done:false, note:"", lifted:false};
+  wd.days[dayKey].lifted = !wd.days[dayKey].lifted;
+  await saveWeek(weekNum);
+  await renderWeekContent(weekNum);
+}
+
+async function computeLiftTotal(){
+  let total=0;
+  for(let i=1;i<=13;i++){
+    const wd = await loadWeek(i);
+    DAY_ORDER.forEach(d=>{ if(wd.days[d] && wd.days[d].lifted) total++; });
+  }
+  return total;
+}
+
 async function updateNote(weekNum, dayKey, val){
   const wd = state.weeks[weekNum];
   if(!wd.days[dayKey]) wd.days[dayKey] = {done:false, note:""};
@@ -529,12 +554,15 @@ async function renderWeekContent(n){
 
   let daysHtml = DAY_ORDER.map(dk=>{
     const d = wk.days[dk];
-    const logged = wd.days[dk] || {done:false, note:""};
+    const logged = wd.days[dk] || {done:false, note:"", lifted:false};
     return `
       <div class="day-card ${logged.done?'checked':''}">
-        <button class="day-check ${logged.done?'checked':''}" onclick="toggleDay(${n},'${dk}')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>
-        </button>
+        <div class="day-checks">
+          <button class="day-check ${logged.done?'checked':''}" onclick="toggleDay(${n},'${dk}')" title="Mark day complete">
+            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>
+          </button>
+          <button class="day-lift ${logged.lifted?'lifted':''}" onclick="toggleLift(${n},'${dk}')" title="Did you lift weights today?">🏋️</button>
+        </div>
         <div class="day-body">
           <div class="day-top"><span class="day-type-icon">${TYPE_ICON[d.t]}</span><span class="day-name">${DAY_NAMES[dk]}</span></div>
           <div class="day-label">${d.l}</div>
@@ -543,6 +571,9 @@ async function renderWeekContent(n){
         </div>
       </div>`;
   }).join('');
+
+  const liftedThisWeek = DAY_ORDER.filter(d=>wd.days[d] && wd.days[d].lifted).length;
+  const liftTotal = await computeLiftTotal();
 
   let checkpointHtml = '';
   if(wk.checkpoint){
@@ -574,6 +605,7 @@ async function renderWeekContent(n){
     <p class="week-total">Target volume: ${wk.total}</p>
     <p class="week-blurb">${wk.blurb}</p>
     <div class="week-progress-bar"><div class="week-progress-fill" style="width:${pct}%"></div></div>
+    <p class="week-lift-stat">🏋️ ${liftedThisWeek}/7 lifted weights this week · ${liftTotal} total logged this plan</p>
     ${daysHtml}
     ${checkpointHtml}
     <button class="checkin-toggle" id="checkinToggle">⚠ Weekly warning-sign check-in</button>
