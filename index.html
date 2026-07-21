@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Half Marathon Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1F1C1A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Half Plan">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --track:#1F1C1A;
+    --track-2:#2A2624;
+    --cinder:#C4502A;
+    --cinder-dim:#8f3b1e;
+    --chalk:#F1ECE3;
+    --chalk-dim:#B8B0A4;
+    --stopwatch:#E3A94C;
+    --turf:#6B8F71;
+    --caution:#B3564A;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--track);
+    color:var(--chalk);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:60px;
+  }
+  h1,h2,h3,.display{
+    font-family:'Oswald',sans-serif;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px;}
+
+  /* HEADER */
+  header{
+    padding:28px 16px 20px;
+    background:linear-gradient(180deg, var(--track-2), var(--track));
+    border-bottom:1px solid rgba(241,236,227,0.08);
+  }
+  header .wrap{display:flex;align-items:center;gap:20px;justify-content:space-between;flex-wrap:wrap;}
+  header h1{font-size:20px;margin:0 0 4px;color:var(--chalk);font-weight:600;}
+  header p.sub{margin:0;color:var(--chalk-dim);font-size:13px;}
+  .ring-box{display:flex;align-items:center;gap:14px;}
+  .ring{position:relative;width:74px;height:74px;flex:none;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .ring-label .num{font-family:'Oswald';font-size:20px;font-weight:600;color:var(--stopwatch);line-height:1;}
+  .ring-label .lbl{font-size:8px;color:var(--chalk-dim);text-transform:uppercase;letter-spacing:0.05em;}
+  .countdown{text-align:right;}
+  .countdown .num{font-family:'Oswald';font-size:30px;font-weight:700;color:var(--cinder);line-height:1;}
+  .countdown .lbl{font-size:11px;color:var(--chalk-dim);text-transform:uppercase;letter-spacing:0.06em;}
+
+  /* SETTINGS */
+  .settings-toggle{
+    background:none;border:1px solid rgba(241,236,227,0.15);color:var(--chalk-dim);
+    font-size:11px;padding:6px 10px;border-radius:8px;cursor:pointer;font-family:'Inter';
+    text-transform:uppercase;letter-spacing:0.04em;
+  }
+  .settings-toggle:hover{border-color:var(--cinder);color:var(--chalk);}
+  .settings-panel{
+    max-width:640px;margin:0 auto;padding:14px 16px;background:var(--track-2);
+    border-bottom:1px solid rgba(241,236,227,0.08);display:none;gap:12px;flex-wrap:wrap;
+  }
+  .settings-panel.open{display:flex;}
+  .settings-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--chalk-dim);}
+  .settings-field input{
+    background:var(--track);border:1px solid rgba(241,236,227,0.15);color:var(--chalk);
+    padding:7px 9px;border-radius:8px;font-family:'Inter';font-size:13px;
+  }
+
+  /* WEEK STRIP */
+  .week-strip{
+    display:flex;gap:8px;overflow-x:auto;padding:16px;scrollbar-width:none;
+  }
+  .week-strip::-webkit-scrollbar{display:none;}
+  .week-pill{
+    flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:'Oswald';font-size:15px;font-weight:600;cursor:pointer;
+    background:var(--track-2);color:var(--chalk-dim);border:1px solid rgba(241,236,227,0.1);
+    transition:all 0.15s ease;position:relative;
+  }
+  .week-pill:hover{border-color:var(--cinder);color:var(--chalk);}
+  .week-pill.active{background:var(--cinder);color:var(--chalk);border-color:var(--cinder);}
+  .week-pill.done-dot::after{
+    content:'';position:absolute;bottom:-3px;right:-3px;width:10px;height:10px;border-radius:50%;
+    background:var(--turf);border:2px solid var(--track);
+  }
+
+  /* MAIN PANEL */
+  main{padding:0 16px 24px;}
+  .phase-tag{
+    display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;
+    color:var(--stopwatch);border:1px solid var(--stopwatch);padding:3px 9px;border-radius:20px;margin-bottom:10px;
+  }
+  .badge{
+    display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;
+    padding:3px 9px;border-radius:20px;margin-left:6px;margin-bottom:10px;
+  }
+  .badge.recovery{background:rgba(107,143,113,0.18);color:var(--turf);border:1px solid var(--turf);}
+  .badge.peak{background:rgba(196,80,42,0.18);color:var(--cinder);border:1px solid var(--cinder);}
+  .badge.race{background:rgba(227,169,76,0.18);color:var(--stopwatch);border:1px solid var(--stopwatch);}
+  .week-title{font-size:24px;margin:0 0 4px;}
+  .week-total{color:var(--chalk-dim);font-size:13px;margin:0 0 6px;}
+  .week-blurb{color:var(--chalk-dim);font-size:13.5px;line-height:1.5;margin:0 0 18px;}
+
+  .week-progress-bar{height:6px;border-radius:6px;background:rgba(241,236,227,0.08);overflow:hidden;margin-bottom:18px;}
+  .week-progress-fill{height:100%;background:var(--cinder);transition:width 0.3s ease;}
+
+  .day-card{
+    display:flex;align-items:flex-start;gap:12px;padding:13px 14px;border-radius:var(--radius);
+    background:var(--track-2);margin-bottom:9px;border:1px solid rgba(241,236,227,0.06);
+  }
+  .day-card.checked{border-color:rgba(107,143,113,0.4);background:rgba(107,143,113,0.07);}
+  .day-check{
+    flex:none;width:26px;height:26px;border-radius:50%;border:2px solid rgba(241,236,227,0.25);
+    cursor:pointer;display:flex;align-items:center;justify-content:center;margin-top:2px;
+    transition:all 0.15s ease;background:transparent;
+  }
+  .day-check.checked{background:var(--turf);border-color:var(--turf);}
+  .day-check svg{width:14px;height:14px;opacity:0;transition:opacity 0.15s;}
+  .day-check.checked svg{opacity:1;}
+  .day-body{flex:1;min-width:0;}
+  .day-top{display:flex;align-items:center;gap:8px;margin-bottom:2px;}
+  .day-name{font-family:'Oswald';font-size:12px;letter-spacing:0.05em;text-transform:uppercase;color:var(--chalk-dim);}
+  .day-type-icon{font-size:13px;}
+  .day-label{font-size:14px;color:var(--chalk);line-height:1.4;}
+  .day-card.checked .day-label{color:var(--chalk-dim);text-decoration:line-through;text-decoration-color:rgba(184,176,164,0.5);}
+  .day-note{
+    width:100%;margin-top:7px;background:var(--track);border:1px solid rgba(241,236,227,0.1);
+    color:var(--chalk);font-family:'Inter';font-size:12.5px;padding:6px 9px;border-radius:8px;
+  }
+  .day-note::placeholder{color:rgba(184,176,164,0.5);}
+
+  /* CHECKPOINT / CHECKIN */
+  .callout{
+    border-radius:var(--radius);padding:16px;margin:18px 0;border:1px solid;
+  }
+  .callout.checkpoint{background:rgba(227,169,76,0.08);border-color:var(--stopwatch);}
+  .callout h3{font-size:14px;margin:0 0 8px;color:var(--stopwatch);}
+  .callout p{font-size:13px;color:var(--chalk-dim);line-height:1.5;margin:0 0 10px;}
+  .checkpoint-item{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:6px;cursor:pointer;color:var(--chalk);}
+  .checkpoint-item input{accent-color:var(--stopwatch);width:16px;height:16px;}
+  .checkpoint-result{margin-top:10px;padding:10px 12px;border-radius:8px;font-size:13px;font-weight:500;}
+  .checkpoint-result.go{background:rgba(107,143,113,0.15);color:var(--turf);}
+  .checkpoint-result.hold{background:rgba(184,176,164,0.1);color:var(--chalk-dim);}
+
+  .checkin-toggle{
+    background:none;border:1px dashed rgba(241,236,227,0.2);color:var(--chalk-dim);
+    font-size:12px;padding:9px 12px;border-radius:10px;width:100%;text-align:left;cursor:pointer;
+    font-family:'Inter';margin-top:6px;
+  }
+  .checkin-toggle:hover{border-color:var(--caution);color:var(--chalk);}
+  .checkin-box{display:none;margin-top:10px;padding:14px;border-radius:var(--radius);background:var(--track-2);border:1px solid rgba(241,236,227,0.08);}
+  .checkin-box.open{display:block;}
+  .checkin-box h3{font-size:13px;margin:0 0 10px;color:var(--chalk);}
+  .chip-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{
+    font-size:12px;padding:7px 11px;border-radius:20px;border:1px solid rgba(241,236,227,0.15);
+    color:var(--chalk-dim);cursor:pointer;transition:all 0.15s;background:transparent;
+  }
+  .chip.active{background:var(--caution);border-color:var(--caution);color:var(--chalk);}
+  .caution-banner{
+    margin-top:12px;padding:11px 13px;border-radius:10px;background:rgba(179,86,74,0.15);
+    border:1px solid var(--caution);color:var(--chalk);font-size:12.5px;line-height:1.5;display:none;
+  }
+  .caution-banner.show{display:block;}
+
+  footer{text-align:center;padding:20px;color:var(--chalk-dim);font-size:11px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div>
+      <h1>13-Week Half Plan</h1>
+      <p class="sub" id="raceDateLabel">Race day: Oct 25</p>
+    </div>
+    <div class="ring-box">
+      <div class="ring">
+        <svg width="74" height="74" viewBox="0 0 74 74">
+          <circle cx="37" cy="37" r="31" fill="none" stroke="rgba(241,236,227,0.1)" stroke-width="7"/>
+          <circle id="ringFill" cx="37" cy="37" r="31" fill="none" stroke="#E3A94C" stroke-width="7"
+            stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8"/>
+        </svg>
+        <div class="ring-label"><span class="num" id="ringPct">0%</span><span class="lbl">Done</span></div>
+      </div>
+      <div class="countdown">
+        <div class="num" id="daysLeft">--</div>
+        <div class="lbl">days to go</div>
+      </div>
+    </div>
+  </div>
+  <div class="wrap" style="margin-top:14px;">
+    <button class="settings-toggle" id="settingsBtn">⚙ Dates</button>
+  </div>
+</header>
+
+<div class="settings-panel" id="settingsPanel">
+  <div class="settings-field">
+    <label>Week 1 starts (Monday)</label>
+    <input type="date" id="startDateInput">
+  </div>
+  <div class="settings-field">
+    <label>Race day</label>
+    <input type="date" id="raceDateInput">
+  </div>
+</div>
+
+<div class="week-strip" id="weekStrip"></div>
+
+<main class="wrap">
+  <div id="weekContent"></div>
+</main>
+
+<footer>Your data is stored privately in this artifact — only you can see it.</footer>
+
+<script>
+const PLAN = [
+ {n:1, phase:"Base Rebuild", blurb:"Everything here is Z1-2 easy effort. Walk breaks are completely fine — pace is irrelevant, time-on-feet at low effort is the whole point.", total:"~9.5 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 2 mi · Z1-2 · walk breaks OK"},
+        wed:{t:"strength",l:"Strength #1 — squat/deadlift/lunge, moderate volume"},
+        thu:{t:"run",l:"Easy 2.5 mi · Z1-2"},
+        fri:{t:"strength",l:"Strength #2 — upper body & core focus"},
+        sat:{t:"run",l:"Long run 3 mi · Z1-2 · walk breaks OK"},
+        sun:{t:"run",l:"Recovery 2 mi · Z1"}}},
+ {n:2, phase:"Base Rebuild", blurb:"Building continuous time on feet. Strides added at the end of Thursday's run — relaxed 20-sec accelerations, not a workout.", total:"~11.5 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 2.5 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — squat/deadlift/lunge, moderate volume"},
+        thu:{t:"run",l:"Easy 3 mi · Z2 + 4x20sec strides"},
+        fri:{t:"strength",l:"Strength #2 — upper body & core focus"},
+        sat:{t:"run",l:"Long run 4 mi · Z2"},
+        sun:{t:"run",l:"Recovery 2 mi · Z1"}}},
+ {n:3, phase:"Base Rebuild", blurb:"Long run keeps climbing gradually. Still no hard efforts — the goal is durability before intensity.", total:"~14 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 3 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — squat/deadlift/lunge, moderate volume"},
+        thu:{t:"run",l:"Easy 3.5 mi · Z2 + 4x20sec strides"},
+        fri:{t:"strength",l:"Strength #2 — upper body & core focus"},
+        sat:{t:"run",l:"Long run 5 mi · Z2"},
+        sun:{t:"run",l:"Recovery 2.5 mi · Z1"}}},
+ {n:4, phase:"Base Rebuild", blurb:"Recovery week — this is where your body actually absorbs weeks 1-3's adaptations. Don't skip the cutback just because you feel good.", total:"~11 mi", badge:"recovery",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 2.5 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — normal volume"},
+        thu:{t:"run",l:"Easy 3 mi · Z2 + strides"},
+        fri:{t:"strength",l:"Strength #2 — normal volume"},
+        sat:{t:"run",l:"Long run 3.5 mi · Z2 (cutback)"},
+        sun:{t:"run",l:"Recovery 2 mi · Z1"}}},
+ {n:5, phase:"Aerobic Development", blurb:"First tempo run of the plan. Tempo (Z3, comfortably hard) is the single most transferable workout for half-marathon performance.", total:"~15 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 3 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — squat/deadlift/lunge, moderate volume"},
+        thu:{t:"run",l:"Tempo: 1mi WU + 10min @ Z3 + 1mi CD (~3.5-4mi)"},
+        fri:{t:"strength",l:"Strength #2 — upper body & core focus"},
+        sat:{t:"run",l:"Long run 6 mi · Z2"},
+        sun:{t:"run",l:"Recovery 2.5 mi · Z1"}}},
+ {n:6, phase:"Aerobic Development", blurb:"Intervals introduced — these build VO2max and leg turnover, making the tempo pace feel easier by comparison.", total:"~18 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 3.5 mi · Z2 + strides"},
+        wed:{t:"strength",l:"Strength #1 — squat/deadlift/lunge, moderate volume"},
+        thu:{t:"run",l:"Intervals: 1mi WU + 5x2min @ Z4 (2min jog) + 1mi CD (~4.5mi)"},
+        fri:{t:"strength",l:"Strength #2 — upper body & core focus"},
+        sat:{t:"run",l:"Long run 7 mi · Z2 (last mile can drift to Z3)"},
+        sun:{t:"run",l:"Recovery 3 mi · Z1"}}},
+ {n:7, phase:"Aerobic Development", blurb:"First taste of goal race pace, at the end of a long run while some fatigue is already on board — the real test of readiness.", total:"~19-20 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 4 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — squat/deadlift/lunge, moderate volume"},
+        thu:{t:"run",l:"Tempo: 1mi WU + 15-18min @ Z3 + 1mi CD (~4.5-5mi)"},
+        fri:{t:"strength",l:"Strength #2 — upper body & core focus"},
+        sat:{t:"run",l:"Long run 8 mi · Z2 · last 2-3 mi @ goal race pace (8:47)"},
+        sun:{t:"run",l:"Recovery 3 mi · Z1"}}},
+ {n:8, phase:"Aerobic Development", blurb:"Recovery week + decision checkpoint. Use this week to honestly assess whether the 1:50 stretch goal is realistic for weeks 9-11.", total:"~15-16 mi", badge:"recovery", checkpoint:true,
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 3 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — normal volume"},
+        thu:{t:"run",l:"1mi WU + 4x3min @ Z3/4 + 1mi CD (~4mi)"},
+        fri:{t:"strength",l:"Strength #2 — normal volume"},
+        sat:{t:"run",l:"Long run 6 mi · Z2 (cutback)"},
+        sun:{t:"run",l:"Recovery 2.5 mi · Z1"}}},
+ {n:9, phase:"Race-Specific Sharpening", blurb:"Peak phase begins. Strength shifts to lighter legs, upper/core focus — your legs need recovery capacity for the running now.", total:"~21-22 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 4 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — lighter legs, maintain upper/core"},
+        thu:{t:"run",l:"Tempo: 1mi WU + 20min @ Z3 + 1mi CD (~5.5mi)"},
+        fri:{t:"strength",l:"Strength #2 — light legs, upper/core focus"},
+        sat:{t:"run",l:"Long run 9-10 mi · Z2 · last 3 mi @ race pace"},
+        sun:{t:"run",l:"Recovery 3 mi · Z1"}}},
+ {n:10, phase:"Race-Specific Sharpening", blurb:"Peak week — your biggest volume and most specific workout of the plan. Everything after this is about arriving fresh, not fitter.", total:"~24-25 mi", badge:"peak",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 4.5 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — lighter legs, maintain upper/core"},
+        thu:{t:"run",l:"Race-pace intervals: 1mi WU + 3x1.5mi @ race pace (3-4min jog) + 1mi CD (~6mi)"},
+        fri:{t:"strength",l:"Strength #2 — light legs, upper/core focus"},
+        sat:{t:"run",l:"Peak long run 11 mi · Z2 · last 2 mi @ race pace"},
+        sun:{t:"run",l:"Recovery 3 mi · Z1"}}},
+ {n:11, phase:"Race-Specific Sharpening", blurb:"Saturday's long run flips the script on purpose — race pace while fresh, easing back later. Direct rehearsal for smarter pacing on race day.", total:"~20-21 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 4 mi · Z2"},
+        wed:{t:"strength",l:"Strength #1 — lighter legs, maintain upper/core"},
+        thu:{t:"run",l:"2mi WU/Z3 tempo + 2mi @ race pace + CD (~6mi)"},
+        fri:{t:"strength",l:"Strength #2 — light legs, upper/core focus"},
+        sat:{t:"run",l:"Long run 8-9 mi · FIRST half @ race pace, ease back second half"},
+        sun:{t:"run",l:"Recovery 2.5 mi · Z1"}}},
+ {n:12, phase:"Taper", blurb:"Volume drops, but a couple of short touches of race pace keep the legs sharp. Fitness is banked now — this is about arriving fresh.", total:"~14-15 mi",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 3.5 mi · Z2 + strides"},
+        wed:{t:"strength",l:"Strength #1 — light, maintenance only"},
+        thu:{t:"run",l:"3-4 mi w/ 2 mi @ race pace"},
+        fri:{t:"strength",l:"Strength #2 — very light, upper/core only"},
+        sat:{t:"run",l:"Long run 6 mi · Z2"},
+        sun:{t:"run",l:"Recovery 2 mi · Z1"}}},
+ {n:13, phase:"Taper", blurb:"Race week. Short and easy only — resist the urge to add anything. Adjust exact days around wherever Oct 25 falls on your calendar.", total:"~6-8 mi + race", badge:"race",
+  days:{mon:{t:"rest",l:"Full rest — no training"},
+        tue:{t:"run",l:"Easy 2.5 mi + 4x strides"},
+        wed:{t:"strength",l:"Optional very light — or skip"},
+        thu:{t:"run",l:"2 mi very easy, or rest"},
+        fri:{t:"strength",l:"Rest / light mobility only"},
+        sat:{t:"run",l:"Rest or 20 min shakeout + strides"},
+        sun:{t:"run",l:"🏁 RACE DAY — 8:47/mi target (or 8:23-8:30 if you cleared the Week 8 checkpoint)"}}}
+];
+
+const DAY_ORDER = ["mon","tue","wed","thu","fri","sat","sun"];
+const DAY_NAMES = {mon:"Mon",tue:"Tue",wed:"Wed",thu:"Thu",fri:"Fri",sat:"Sat",sun:"Sun"};
+const TYPE_ICON = {rest:"😴",run:"🏃",strength:"🏋️"};
+const WARNING_SIGNS = [
+  {id:"pain", l:"Sharp/localized pain that doesn't ease within a run"},
+  {id:"repeat", l:"Same-spot pain returning run after run"},
+  {id:"rhr", l:"Resting heart rate up 5-10+ bpm for several mornings"},
+  {id:"fatigue", l:"Persistent fatigue, poor sleep, or irritability"},
+  {id:"slower", l:"Feeling worse/slower at the same effort week over week"},
+  {id:"illness", l:"Any illness with a fever"}
+];
+
+// Storage: this app runs as a standalone PWA, not inside Claude's artifact
+// sandbox, so we back it with real localStorage (persists across refreshes
+// and app relaunches on this device/browser). Same get/set/delete shape as
+// before so the rest of the app code didn't need to change.
+window.storage = {
+  async get(key){
+    const v = localStorage.getItem(key);
+    if(v === null) throw new Error('not found');
+    return {key, value:v};
+  },
+  async set(key, value){
+    localStorage.setItem(key, value);
+    return {key, value};
+  },
+  async delete(key){
+    localStorage.removeItem(key);
+    return {key, deleted:true};
+  },
+  async list(prefix){
+    const keys = Object.keys(localStorage).filter(k => !prefix || k.startsWith(prefix));
+    return {keys};
+  }
+};
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{ /* offline caching is optional */ });
+  });
+}
+
+let state = { meta:{startDate:null, raceDate:null}, weeks:{}, selectedWeek:1 };
+
+function isoDate(d){ return d.toISOString().slice(0,10); }
+function mondayOnOrBefore(d){
+  const day = d.getDay();
+  const diff = (day === 0 ? -6 : 1) - day;
+  const m = new Date(d); m.setDate(d.getDate()+diff); return m;
+}
+
+async function loadMeta(){
+  try{
+    const r = await window.storage.get('meta', false);
+    if(r && r.value){ state.meta = JSON.parse(r.value); }
+  }catch(e){ /* no meta yet */ }
+  if(!state.meta.startDate){
+    const today = new Date();
+    state.meta.startDate = isoDate(mondayOnOrBefore(today));
+  }
+  if(!state.meta.raceDate){
+    const today = new Date();
+    let yr = today.getFullYear();
+    let race = new Date(yr+"-10-25");
+    if(race < today) race = new Date((yr+1)+"-10-25");
+    state.meta.raceDate = isoDate(race);
+  }
+  await saveMeta();
+}
+async function saveMeta(){
+  try{ await window.storage.set('meta', JSON.stringify(state.meta), false); }catch(e){ console.error('save meta failed', e); }
+}
+
+async function loadWeek(n){
+  if(state.weeks[n]) return state.weeks[n];
+  let data = { days:{}, checkin:{} };
+  try{
+    const r = await window.storage.get('week-data:'+n, false);
+    if(r && r.value) data = JSON.parse(r.value);
+  }catch(e){ /* not saved yet */ }
+  state.weeks[n] = data;
+  return data;
+}
+async function saveWeek(n){
+  try{ await window.storage.set('week-data:'+n, JSON.stringify(state.weeks[n]), false); }catch(e){ console.error('save week failed', e); }
+}
+
+function currentWeekFromDate(){
+  const start = new Date(state.meta.startDate);
+  const today = new Date(isoDate(new Date()));
+  const diffDays = Math.floor((today-start)/(1000*60*60*24));
+  const wk = Math.floor(diffDays/7)+1;
+  return Math.min(Math.max(wk,1),13);
+}
+
+function daysToRace(){
+  const race = new Date(state.meta.raceDate);
+  const today = new Date(isoDate(new Date()));
+  return Math.round((race-today)/(1000*60*60*24));
+}
+
+async function computeOverallPct(){
+  let done=0, total=0;
+  for(let i=1;i<=13;i++){
+    const wd = await loadWeek(i);
+    DAY_ORDER.forEach(d=>{ total++; if(wd.days[d] && wd.days[d].done) done++; });
+  }
+  return total? Math.round((done/total)*100) : 0;
+}
+
+function renderWeekStrip(){
+  const strip = document.getElementById('weekStrip');
+  strip.innerHTML = '';
+  for(let i=1;i<=13;i++){
+    const pill = document.createElement('div');
+    pill.className = 'week-pill' + (i===state.selectedWeek?' active':'');
+    pill.textContent = i;
+    pill.onclick = ()=>selectWeek(i);
+    strip.appendChild(pill);
+  }
+}
+
+async function markDoneDots(){
+  const pills = document.querySelectorAll('.week-pill');
+  for(let i=1;i<=13;i++){
+    const wd = await loadWeek(i);
+    const doneCount = DAY_ORDER.filter(d=>wd.days[d] && wd.days[d].done).length;
+    if(doneCount === 7){ pills[i-1].classList.add('done-dot'); }
+  }
+}
+
+async function selectWeek(n){
+  state.selectedWeek = n;
+  renderWeekStrip();
+  await renderWeekContent(n);
+  await refreshRing();
+}
+
+async function toggleDay(weekNum, dayKey){
+  const wd = state.weeks[weekNum];
+  if(!wd.days[dayKey]) wd.days[dayKey] = {done:false, note:""};
+  wd.days[dayKey].done = !wd.days[dayKey].done;
+  await saveWeek(weekNum);
+  await renderWeekContent(weekNum);
+  await refreshRing();
+  renderWeekStrip();
+}
+
+async function updateNote(weekNum, dayKey, val){
+  const wd = state.weeks[weekNum];
+  if(!wd.days[dayKey]) wd.days[dayKey] = {done:false, note:""};
+  wd.days[dayKey].note = val;
+  await saveWeek(weekNum);
+}
+
+async function toggleWarning(weekNum, id){
+  const wd = state.weeks[weekNum];
+  wd.checkin[id] = !wd.checkin[id];
+  await saveWeek(weekNum);
+  await renderWeekContent(weekNum);
+}
+
+async function refreshRing(){
+  const pct = await computeOverallPct();
+  document.getElementById('ringPct').textContent = pct+'%';
+  const circumference = 194.8;
+  const offset = circumference - (pct/100)*circumference;
+  document.getElementById('ringFill').setAttribute('stroke-dashoffset', offset);
+}
+
+async function renderWeekContent(n){
+  const wk = PLAN[n-1];
+  const wd = await loadWeek(n);
+  const container = document.getElementById('weekContent');
+
+  const doneCount = DAY_ORDER.filter(d=>wd.days[d] && wd.days[d].done).length;
+  const pct = Math.round((doneCount/7)*100);
+
+  let badgeHtml = '';
+  if(wk.badge==='recovery') badgeHtml = '<span class="badge recovery">Recovery Week</span>';
+  if(wk.badge==='peak') badgeHtml = '<span class="badge peak">Peak Week</span>';
+  if(wk.badge==='race') badgeHtml = '<span class="badge race">Race Week</span>';
+
+  let daysHtml = DAY_ORDER.map(dk=>{
+    const d = wk.days[dk];
+    const logged = wd.days[dk] || {done:false, note:""};
+    return `
+      <div class="day-card ${logged.done?'checked':''}">
+        <button class="day-check ${logged.done?'checked':''}" onclick="toggleDay(${n},'${dk}')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>
+        </button>
+        <div class="day-body">
+          <div class="day-top"><span class="day-type-icon">${TYPE_ICON[d.t]}</span><span class="day-name">${DAY_NAMES[dk]}</span></div>
+          <div class="day-label">${d.l}</div>
+          <input class="day-note" placeholder="Add a note (distance, how it felt...)" value="${(logged.note||'').replace(/"/g,'&quot;')}"
+            onchange="updateNote(${n},'${dk}', this.value)">
+        </div>
+      </div>`;
+  }).join('');
+
+  let checkpointHtml = '';
+  if(wk.checkpoint){
+    const c = wd.checkin.week8check || {a:false,b:false,c:false};
+    const allGood = c.a && c.b && c.c;
+    checkpointHtml = `
+      <div class="callout checkpoint">
+        <h3>🔑 Week 8 Checkpoint — 1:55 vs 1:50</h3>
+        <p>Check off what's actually true from weeks 5-7:</p>
+        <label class="checkpoint-item"><input type="checkbox" ${c.a?'checked':''} onchange="toggleCheckpoint(${n},'a')"> Race-pace miles in the Week 7 long run felt like Z2-Z3, not Z4-Z5</label>
+        <label class="checkpoint-item"><input type="checkbox" ${c.b?'checked':''} onchange="toggleCheckpoint(${n},'b')"> Recovering well between quality sessions, not feeling flat</label>
+        <label class="checkpoint-item"><input type="checkbox" ${c.c?'checked':''} onchange="toggleCheckpoint(${n},'c')"> No nagging aches lasting more than a day</label>
+        <div class="checkpoint-result ${allGood?'go':'hold'}">
+          ${allGood ? "All three true — shift weeks 9-11 race-pace work to 8:23-8:30/mi and chase 1:50, with 1:55 as your safety net."
+                    : "Not all true yet — stay locked on 8:47/mi pace for weeks 9-11. That's still a PR, and it's the safer, smarter build."}
+        </div>
+      </div>`;
+  }
+
+  let chipsHtml = WARNING_SIGNS.map(w=>{
+    const active = !!wd.checkin[w.id];
+    return `<button class="chip ${active?'active':''}" onclick="toggleWarning(${n},'${w.id}')">${w.l}</button>`;
+  }).join('');
+  const anyActive = WARNING_SIGNS.some(w=>wd.checkin[w.id]);
+
+  container.innerHTML = `
+    <span class="phase-tag">${wk.phase}</span>${badgeHtml}
+    <h2 class="week-title">Week ${n}</h2>
+    <p class="week-total">Target volume: ${wk.total}</p>
+    <p class="week-blurb">${wk.blurb}</p>
+    <div class="week-progress-bar"><div class="week-progress-fill" style="width:${pct}%"></div></div>
+    ${daysHtml}
+    ${checkpointHtml}
+    <button class="checkin-toggle" id="checkinToggle">⚠ Weekly warning-sign check-in</button>
+    <div class="checkin-box" id="checkinBox">
+      <h3>Any of these true this week?</h3>
+      <div class="chip-row">${chipsHtml}</div>
+      <div class="caution-banner ${anyActive?'show':''}">
+        Consider cutting this week's mileage 20-30%, dropping the next quality session to easy, and reassessing in 3-4 days. Don't try to "make up" volume later.
+      </div>
+    </div>
+  `;
+
+  const toggleBtn = document.getElementById('checkinToggle');
+  const box = document.getElementById('checkinBox');
+  toggleBtn.onclick = ()=>box.classList.toggle('open');
+  if(anyActive) box.classList.add('open');
+}
+
+async function toggleCheckpoint(n, key){
+  const wd = state.weeks[n];
+  if(!wd.checkin.week8check) wd.checkin.week8check = {a:false,b:false,c:false};
+  wd.checkin.week8check[key] = !wd.checkin.week8check[key];
+  await saveWeek(n);
+  await renderWeekContent(n);
+}
+
+function fmtDate(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US',{month:'short', day:'numeric'});
+}
+
+async function init(){
+  await loadMeta();
+  document.getElementById('startDateInput').value = state.meta.startDate;
+  document.getElementById('raceDateInput').value = state.meta.raceDate;
+  document.getElementById('raceDateLabel').textContent = 'Race day: ' + fmtDate(state.meta.raceDate);
+  document.getElementById('daysLeft').textContent = daysToRace();
+
+  for(let i=1;i<=13;i++){ await loadWeek(i); }
+
+  state.selectedWeek = currentWeekFromDate();
+  renderWeekStrip();
+  await markDoneDots();
+  await renderWeekContent(state.selectedWeek);
+  await refreshRing();
+
+  document.getElementById('settingsBtn').onclick = ()=>{
+    document.getElementById('settingsPanel').classList.toggle('open');
+  };
+  document.getElementById('startDateInput').onchange = async (e)=>{
+    state.meta.startDate = e.target.value;
+    await saveMeta();
+    location.reload();
+  };
+  document.getElementById('raceDateInput').onchange = async (e)=>{
+    state.meta.raceDate = e.target.value;
+    await saveMeta();
+    document.getElementById('raceDateLabel').textContent = 'Race day: ' + fmtDate(state.meta.raceDate);
+    document.getElementById('daysLeft').textContent = daysToRace();
+  };
+}
+
+init();
+</script>
+</body>
+</html>
