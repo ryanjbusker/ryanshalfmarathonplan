@@ -177,6 +177,14 @@
   .caution-banner.show{display:block;}
 
   footer{text-align:center;padding:20px;color:var(--chalk-dim);font-size:11px;}
+
+  /* TODAY BANNER */
+  .today-banner{
+    max-width:640px;margin:0 auto;padding:11px 16px;background:rgba(227,169,76,0.1);
+    border-bottom:1px solid rgba(241,236,227,0.08);font-size:13.5px;color:var(--chalk);
+    text-align:center;line-height:1.4;
+  }
+  .today-banner strong{color:var(--stopwatch);text-transform:uppercase;letter-spacing:0.03em;font-size:11px;margin-right:4px;}
 </style>
 </head>
 <body>
@@ -206,6 +214,8 @@
     <button class="settings-toggle" id="settingsBtn">⚙ Dates</button>
   </div>
 </header>
+
+<div class="today-banner" id="todayBanner"></div>
 
 <div class="settings-panel" id="settingsPanel">
   <div class="settings-field">
@@ -595,12 +605,29 @@ function fmtDate(iso){
   return d.toLocaleDateString('en-US',{month:'short', day:'numeric'});
 }
 
+function todayDayKey(){
+  const map = ["sun","mon","tue","wed","thu","fri","sat"];
+  return map[new Date().getDay()];
+}
+
+function renderTodayBanner(){
+  const banner = document.getElementById('todayBanner');
+  const wkNum = currentWeekFromDate();
+  const wk = PLAN[wkNum-1];
+  const dk = todayDayKey();
+  const day = wk && wk.days[dk];
+  if(!day){ banner.style.display = 'none'; return; }
+  const icon = TYPE_ICON[day.t] || '';
+  banner.innerHTML = `<strong>Today's Run</strong>${icon} ${day.l}`;
+}
+
 async function init(){
   await loadMeta();
   document.getElementById('startDateInput').value = state.meta.startDate;
   document.getElementById('raceDateInput').value = state.meta.raceDate;
   document.getElementById('raceDateLabel').textContent = 'Race day: ' + fmtDate(state.meta.raceDate);
   document.getElementById('daysLeft').textContent = daysToRace();
+  renderTodayBanner();
 
   for(let i=1;i<=13;i++){ await loadWeek(i); }
 
@@ -616,6 +643,7 @@ async function init(){
   document.getElementById('startDateInput').onchange = async (e)=>{
     state.meta.startDate = e.target.value;
     await saveMeta();
+    renderTodayBanner();
     location.reload();
   };
   document.getElementById('raceDateInput').onchange = async (e)=>{
